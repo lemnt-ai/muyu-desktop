@@ -1,0 +1,15 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "一念木鱼",
+  "version": "0.1.0",
+  "identifier": "com.lemnt.muyu",
+  "build": {"beforeDevCommand":"npm run dev","devUrl":"http://127.0.0.1:1420","beforeBuildCommand":"npm run build","frontendDist":"../dist"},
+  "app": {
+    "windows": [
+      {"label":"pet","title":"一念木鱼","width":280,"height":270,"resizable":false,"transparent":true,"decorations":false,"alwaysOnTop":true,"skipTaskbar":true,"shadow":false,"center":true},
+      {"label":"settings","title":"一念木鱼 · 设置","url":"index.html?view=settings","width":410,"height":630,"minWidth":360,"minHeight":460,"visible":false,"center":true}
+    ],
+    "security":{"csp":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src ipc: http://ipc.localhost"}
+  },
+  "bundle":{"active":true,"targets":"all","icon":["icons/32x32.png","icons/128x128.png","icons/128x128@2x.png","icons/icon.icns","icons/icon.ico"]}
+}

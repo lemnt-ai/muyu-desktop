@@ -1,0 +1,1 @@
+{"$schema":"../gen/schemas/desktop-schema.json","identifier":"local-windows","description":"Only local pet and settings can receive events; pet drag handle uses native drag.","windows":["pet","settings"],"permissions":["core:event:default","core:window:allow-start-dragging"]}

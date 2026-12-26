@@ -53,3 +53,10 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked
 ```
 
 平台真机验收：开启键盘模式后从其他应用连续输入、停顿超过 900ms、锁屏/安全输入、撤销权限、隐藏/恢复窗口、正常退出重启确认统计、无输入内容持久化、音效、双屏拖动及打包安装。请勿将前端预览或编译检查等同于真机输入监控验收。
+
+## 界面预览
+
+下图为浏览器实现预览，计数是回归测试数据，并不是原生系统监听测试。
+
+![木鱼连击模式](docs/screenshots/pet-combo.png)
+![设置与统计](docs/screenshots/settings.png)
