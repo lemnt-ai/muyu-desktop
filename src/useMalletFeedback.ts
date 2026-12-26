@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Snapshot } from './domain';
 import { playKnock } from './sound';
 
-export const MALLET_DRAW_MS = 260;
 export const MALLET_IDLE_MS = 1100;
 type Pending = { state: Snapshot; hits: number };
 
