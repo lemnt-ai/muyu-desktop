@@ -2,87 +2,124 @@ import { elbowFor, monkPose, SHOULDER } from './monkMotion';
 import { useMonkMotion } from './useMonkMotion';
 
 type Props = { pulse: number; combo: number; active: boolean; cycle: number; reducedMotion: boolean; onDrawn: () => void };
-const outline = '#503523';
+const ink = '#48313a';
 
 export function Fish({ pulse, combo, active, cycle, reducedMotion, onDrawn }: Props) {
   const { draw, impact, reduce } = useMonkMotion(active, cycle, pulse, reducedMotion, onDrawn);
   const { hand, mallet, holding } = monkPose(draw, impact);
   const elbow = elbowFor(hand);
-  const sleeve = `M${SHOULDER.x} ${SHOULDER.y} L${elbow.x} ${elbow.y} L${hand.x} ${hand.y}`;
+  // Round the cloth over the elbow, while the underlying joint and grip remain fixed.
+  const before = { x: elbow.x + (SHOULDER.x-elbow.x)*.22, y: elbow.y + (SHOULDER.y-elbow.y)*.22 };
+  const after = { x: elbow.x + (hand.x-elbow.x)*.25, y: elbow.y + (hand.y-elbow.y)*.25 };
+  const sleeve = `M${SHOULDER.x} ${SHOULDER.y} L${before.x} ${before.y} Q${elbow.x} ${elbow.y} ${after.x} ${after.y} L${hand.x} ${hand.y}`;
+  const cuffAngle = Math.atan2(hand.y-elbow.y,hand.x-elbow.x)*180/Math.PI;
   const comboActive = combo >= 3;
   return (
     <svg className="fish-art monk-art" viewBox="0 0 280 184" fill="none" aria-hidden="true"
       data-active={active} data-draw={draw.toFixed(4)} data-impact={impact.toFixed(4)} data-reduced={reduce} data-holding={holding}>
       <defs>
-        <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#fff3d9"/><stop offset="1" stopColor="#f7d7a7"/></linearGradient>
-        <linearGradient id="robe" x1="0" y1="0" x2=".8" y2="1"><stop stopColor="#7e8179"/><stop offset="1" stopColor="#4d5755"/></linearGradient>
-        <linearGradient id="saffron" x1="0" y1="0" x2=".8" y2="1"><stop stopColor="#ffd47e"/><stop offset="1" stopColor="#e6a44c"/></linearGradient>
-        <linearGradient id="wood" x1="0" y1="0" x2=".3" y2="1"><stop stopColor="#efbd74"/><stop offset="1" stopColor="#b9773e"/></linearGradient>
-        <linearGradient id="cushion" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#ad92bb"/><stop offset="1" stopColor="#78678e"/></linearGradient>
-        <radialGradient id="monk-aura"><stop stopColor="#fbd28b" stopOpacity=".38"/><stop offset="1" stopColor="#fbd28b" stopOpacity="0"/></radialGradient>
+        <radialGradient id="face" cx="37%" cy="26%" r="77%"><stop stopColor="#fff8e1"/><stop offset=".48" stopColor="#f8dcaa"/><stop offset=".84" stopColor="#e2a06c"/><stop offset="1" stopColor="#ac6250"/></radialGradient>
+        <linearGradient id="skin" x1="15%" y1="0%" x2="85%" y2="100%"><stop stopColor="#fff2d6"/><stop offset=".52" stopColor="#eec090"/><stop offset="1" stopColor="#ad664d"/></linearGradient>
+        <radialGradient id="cheek"><stop stopColor="#ef8474" stopOpacity=".7"/><stop offset="1" stopColor="#ed9879" stopOpacity="0"/></radialGradient>
+        <linearGradient id="robe" x1="10%" y1="0%" x2="96%" y2="95%"><stop stopColor="#8298a3"/><stop offset=".35" stopColor="#536c7e"/><stop offset=".72" stopColor="#354659"/><stop offset="1" stopColor="#213142"/></linearGradient>
+        <linearGradient id="fold" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#b6c5ce"/><stop offset=".5" stopColor="#748d9b"/><stop offset="1" stopColor="#395366"/></linearGradient>
+        <linearGradient id="gold" x1="8%" y1="0%" x2="80%" y2="93%"><stop stopColor="#fff0ad"/><stop offset=".36" stopColor="#f0b85c"/><stop offset=".69" stopColor="#cc8132"/><stop offset="1" stopColor="#8f4628"/></linearGradient>
+        <linearGradient id="trim" x1="0%" y1="0%" x2="95%" y2="100%"><stop stopColor="#fff0b1"/><stop offset=".48" stopColor="#ce8b47"/><stop offset="1" stopColor="#78412d"/></linearGradient>
+        <radialGradient id="wood" cx="29%" cy="20%" r="85%"><stop stopColor="#f9d18b"/><stop offset=".32" stopColor="#db9d52"/><stop offset=".7" stopColor="#a75f2c"/><stop offset="1" stopColor="#603821"/></radialGradient>
+        <linearGradient id="handle" x1="0%" y1="0%" x2="0%" y2="100%"><stop stopColor="#f2c68b"/><stop offset=".5" stopColor="#ba763d"/><stop offset="1" stopColor="#754329"/></linearGradient>
+        <linearGradient id="cushion" x1="0%" y1="0%" x2="0%" y2="100%"><stop stopColor="#ae93c3"/><stop offset=".55" stopColor="#755789"/><stop offset="1" stopColor="#453453"/></linearGradient>
+        <radialGradient id="bead" cx="28%" cy="23%" r="75%"><stop stopColor="#f7c77a"/><stop offset=".4" stopColor="#bb8246"/><stop offset="1" stopColor="#603b2b"/></radialGradient>
+        <radialGradient id="monk-aura"><stop stopColor="#fbd28b" stopOpacity=".42"/><stop offset="1" stopColor="#fbd28b" stopOpacity="0"/></radialGradient>
+        <filter id="ground"><feGaussianBlur stdDeviation="2.4"/></filter>
       </defs>
-      {comboActive && <ellipse cx="164" cy="90" rx="120" ry="84" fill="url(#monk-aura)"/>}
-      {/* Sitting cushion and cross-legged robes. */}
-      <ellipse cx="181" cy="169" rx="68" ry="12" fill="#1f241e" opacity=".2"/>
-      <path d="M116 166Q122 151 151 148H211Q240 150 251 166Q227 177 183 178Q139 177 116 166Z" fill="url(#cushion)" stroke={outline} strokeWidth="2.2" strokeLinejoin="round"/>
-      <g stroke={outline} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M149 76Q134 80 126 102L118 142Q125 156 154 159H212Q239 153 239 140L229 106Q224 83 202 77Z" fill="url(#robe)"/>
-        <path d="M153 79Q165 98 181 101L209 77L222 88Q206 115 204 145L231 148Q222 159 194 159H141L151 121L158 103Z" fill="url(#saffron)"/>
-        <path d="M203 78L217 83L205 111L195 103Z" fill="#eeb466"/>
-        <path d="M149 134Q173 140 199 131" stroke="#a66b38" strokeWidth="1.5"/>
-        <path d="M139 147Q161 139 184 149Q205 141 228 147Q239 155 227 162Q208 169 183 164Q158 169 139 162Q128 156 139 147Z" fill="#606965"/>
-        <path d="M155 153Q169 157 183 154M183 154Q200 157 213 151" stroke="#454e4c" strokeWidth="1.5"/>
+      {comboActive && <ellipse cx="163" cy="90" rx="119" ry="83" fill="url(#monk-aura)"/>}
+      <ellipse cx="181" cy="171" rx="70" ry="8" fill="#161925" opacity=".43" filter="url(#ground)"/>
+      <path d="M116 166Q119 151 146 147L214 147Q240 149 252 165L250 170Q231 179 184 179Q137 179 116 170Z" fill="url(#cushion)" stroke={ink} strokeWidth="1.8"/>
+      <path d="M120 163Q139 153 182 153Q225 153 247 163M124 169Q181 178 244 169" stroke="#c9afd8" strokeWidth="1.4" opacity=".83"/>
+      <path d="M122 165Q136 168 145 163M217 163Q232 168 246 165" stroke="#483752" strokeWidth="1.1"/>
+      {/* Tailored layered robes and sitting legs. */}
+      <g stroke={ink} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M151 76Q136 78 128 99L118 140Q116 151 144 158L212 160Q243 154 240 140L230 103Q225 83 205 76Z" fill="url(#robe)"/>
+        <path d="M149 82Q155 107 147 133L137 150Q159 151 187 145Q211 156 230 147L215 123Q209 101 220 90L205 78Q187 94 173 95Z" fill="url(#gold)"/>
+        <path d="M157 79L174 99L205 77L217 84L178 112L148 89Z" fill="url(#trim)"/>
+        <path d="M157 85L177 104L208 82M151 91L171 112" stroke="#ffebae" strokeWidth="1.25"/>
+        <path d="M179 113L170 133L159 143M195 110L200 137L216 145" stroke="#a86b31" strokeWidth="1.5"/>
+        <path d="M145 135Q160 130 176 132L199 131" stroke="#854c2c" strokeWidth="3.5"/>
+        <path d="M137 146Q161 135 183 149Q208 138 229 147Q243 155 228 163Q210 171 184 165Q157 170 138 162Q126 156 137 146Z" fill="url(#robe)"/>
+        <path d="M138 148Q155 143 175 150L158 156Q148 153 138 155M190 150Q210 142 225 149L207 156Q198 152 190 150Z" fill="url(#fold)" stroke="none" opacity=".89"/>
+        <path d="M142 159Q162 165 183 157Q205 165 225 158" stroke="#293b4e" strokeWidth="1.5"/>
+        <path d="M151 151Q159 153 169 152M200 152Q212 151 218 149" stroke="#a2b4bf" strokeWidth="1.25"/>
       </g>
-      {/* Round peaceful face, soft cheeks and ears. */}
-      <g stroke={outline} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M137 42Q126 36 125 48Q125 59 137 58M219 42Q231 36 232 48Q232 59 219 58" fill="url(#skin)"/>
-        <path d="M135 44C135 15 151 4 178 4C205 4 221 15 221 44C221 70 202 86 178 87C154 86 135 70 135 44Z" fill="url(#skin)"/>
-        <path d="M146 24Q159 11 181 12" stroke="#fff9e9" strokeWidth="3"/>
-        <path d="M151 36Q157 32 164 35M192 35Q199 32 205 36" stroke="#755137" strokeWidth="2"/>
-        <path d="M152 50Q158 59 165 50M192 50Q199 59 205 50" stroke="#60402d" strokeWidth="2.8"/>
-        <path d="M177 55Q175 59 179 59" stroke="#b57e56" strokeWidth="1.8"/>
-        <path d="M168 68Q178 75 188 68" stroke="#74492d" strokeWidth="2.1"/>
+      {/* Three-quarter head; asymmetrical ears and modeled face. */}
+      <g stroke={ink} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M137 38Q126 32 124 45Q123 55 136 59" fill="url(#skin)"/>
+        <path d="M216 39Q232 30 235 46Q234 61 218 63Z" fill="url(#skin)"/>
+        <path d="M224 44Q232 40 231 49Q230 54 224 54M131 43Q127 44 130 50" stroke="#aa674e"/>
+        <path d="M132 42C130 16 149 3 175 3C207 2 226 19 225 43C224 66 206 85 179 87C155 87 135 73 132 53Z" fill="url(#face)"/>
+        <path d="M138 26C146 12 161 9 176 10" stroke="#fff7d9" strokeWidth="4" opacity=".74"/>
+        <path d="M213 27Q224 40 216 59Q210 75 194 81" stroke="#c98462" strokeWidth="2" opacity=".65"/>
+        <path d="M144 36Q151 31 160 34M179 34Q190 29 199 34" stroke="#714439" strokeWidth="2.7"/>
       </g>
-      <ellipse cx="148.5" cy="58" rx="8" ry="4.5" fill="#eba995" opacity=".72"/>
-      <ellipse cx="207.5" cy="58" rx="8" ry="4.5" fill="#eba995" opacity=".72"/>
-      {/* Fixed prayer hand, prayer beads and right sleeve. */}
-      <g stroke={outline} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M225 95Q232 112 215 127Q201 138 188 121L183 107L197 99L206 112L213 99Z" fill="#66726a"/>
-        <path d="M184 116Q177 110 177 98L177 86Q177 82 180 82Q183 82 184 86L188 97L188 87Q188 83 191 84Q194 85 195 91L197 107Q196 117 190 119Z" fill="url(#skin)"/>
-        <path d="M184 94L187 108M190 96L191 107" stroke="#aa7952" strokeWidth="1.4"/>
-        <path d="M180 116Q171 130 179 141Q187 150 194 135Q197 129 192 120" stroke="#704c31" strokeWidth="2"/>
-        {[[178,120],[175,125],[175,131],[178,137],[183,141],[188,138],[192,133],[193,127]].map(([x,y],i)=><circle key={i} cx={x} cy={y} r="2.65" fill="#95623c" strokeWidth="1"/>)}
-        <path d="M183 142L180 153L186 149L190 152L188 142" fill="#9b73ab"/>
+      <ellipse cx="143" cy="59" rx="11" ry="7" fill="url(#cheek)"/>
+      <ellipse cx="203" cy="59" rx="13" ry="8" fill="url(#cheek)"/>
+      {active ? <g stroke={ink} strokeWidth="1.5" strokeLinejoin="round">
+        <path d="M143 43Q151 36 161 42L161 49Q153 57 145 51Z" fill="#fff5d7"/>
+        <path d="M179 42Q190 34 201 42L200 50Q191 58 181 51Z" fill="#fff5d7"/>
+        <ellipse cx="150" cy="46" rx="5" ry="7" fill="#593a34"/><ellipse cx="188" cy="46" rx="6" ry="7.5" fill="#593a34"/>
+        <ellipse cx="149" cy="43" rx="2" ry="2.2" fill="#fffbea" stroke="none"/><ellipse cx="187" cy="43" rx="2.3" ry="2.4" fill="#fffbea" stroke="none"/>
+        <path d="M143 43Q151 37 161 42M179 42Q190 35 201 42" stroke="#55343a" strokeWidth="1.9"/>
+      </g> : <g stroke="#604036" strokeWidth="2.7" strokeLinecap="round">
+        <path d="M144 49Q152 57 161 49M181 49Q191 57 201 49"/>
+      </g>}
+      <path d="M172 52Q166 57 172 59" stroke="#b67255" strokeWidth="1.6" strokeLinecap="round"/>
+      <path d="M161 67Q173 76 185 66" stroke="#815047" strokeWidth="2.1" strokeLinecap="round"/>
+      <path d="M167 72Q173 74 179 71" stroke="#fbd0a6" strokeWidth="1.3" strokeLinecap="round"/>
+      {/* Still prayer hand and beads. */}
+      <g stroke={ink} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M223 94Q238 110 218 127Q202 138 189 120L184 108L199 100L207 111L215 99Z" fill="url(#robe)"/>
+        <path d="M225 100Q224 114 212 122L202 122" stroke="#99aeb9" strokeWidth="2" opacity=".73"/>
+        <path d="M184 116Q175 110 175 98L175 86Q175 81 179 81Q182 81 183 86L187 97L187 86Q187 82 191 84Q194 85 195 91L197 107Q196 117 190 120Z" fill="url(#skin)"/>
+        <path d="M182 94L186 108M190 95L191 106" stroke="#af7656" strokeWidth="1.1"/>
+        <path d="M182 115Q171 130 178 141Q188 151 195 135Q197 129 192 120" stroke="#623e2b" strokeWidth="1.5"/>
+        {[[179,118],[176,123],[175,129],[177,135],[182,140],[188,139],[193,133],[194,127]].map(([x,y],i)=><circle key={i} cx={x} cy={y} r="3.1" fill="url(#bead)" strokeWidth=".85"/>)}
+        <path d="M182 141L178 152L184 149L187 153L191 150L188 141Z" fill="url(#cushion)" strokeWidth="1.3"/>
       </g>
-      {/* Animated bent sleeve. The hand and mallet share one grip location. */}
-      <path d={sleeve} stroke={outline} strokeWidth="22" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d={sleeve} stroke="url(#robe)" strokeWidth="18" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d={`M${elbow.x+3} ${elbow.y-5} L${hand.x+2} ${hand.y-5}`} stroke="#93a093" opacity=".45" strokeWidth="2.2" strokeLinecap="round"/>
-      <g transform={`translate(${mallet.x} ${mallet.y}) rotate(${mallet.angle})`} stroke={outline} strokeWidth="2" strokeLinejoin="round">
-        <rect x="-49" y="-3.7" width="61" height="7.4" rx="3.7" fill="#c58d4b"/>
-        <path d="M-39 -1.5H8" stroke="#f1c38b" strokeWidth="1.4" strokeLinecap="round"/>
+      {/* Articulated sleeve and gold cuff: geometry follows the existing arm rig. */}
+      <path d={sleeve} stroke={ink} strokeWidth="24" strokeLinecap="round" strokeLinejoin="round"/>
+      <path d={sleeve} stroke="url(#robe)" strokeWidth="20" strokeLinecap="round" strokeLinejoin="round"/>
+      <path d={`M${SHOULDER.x-4} ${SHOULDER.y-2} L${before.x-3} ${before.y-4} Q${elbow.x-3} ${elbow.y-4} ${after.x-1} ${after.y-5} L${hand.x-1} ${hand.y-6}`} stroke="#a5b9c6" opacity=".52" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/>
+      <g transform={`translate(${hand.x} ${hand.y}) rotate(${cuffAngle})`} stroke={ink} strokeWidth="1.2">
+        <path d="M-14 -9Q-7 -11 -3 -8L-3 8Q-8 12 -14 9Z" fill="url(#trim)"/>
+        <path d="M-12 -7V7M-6 -7V7" stroke="#ffe5a2" strokeWidth="1"/>
+      </g>
+      <g transform={`translate(${mallet.x} ${mallet.y}) rotate(${mallet.angle})`} stroke="#533521" strokeWidth="1.65" strokeLinejoin="round">
+        <rect x="-49" y="-3.7" width="61" height="7.4" rx="3.7" fill="url(#handle)"/>
+        <path d="M-40 -1.5H8" stroke="#ffe1a5" strokeWidth="1.1" strokeLinecap="round"/>
         <circle cx="-51" cy="0" r="9" fill="url(#wood)"/>
-        <path d="M-55 -4Q-52 -7 -48 -5" stroke="#ffdb9c" strokeWidth="1.6" strokeLinecap="round"/>
+        <path d="M-56 -4Q-52 -7 -48 -5" stroke="#ffe1a5" strokeWidth="1.5" strokeLinecap="round"/>
       </g>
-      <g transform={`translate(${hand.x} ${hand.y}) rotate(${holding ? mallet.angle : -18})`} stroke={outline} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <g transform={`translate(${hand.x} ${hand.y}) rotate(${holding ? mallet.angle : -18})`} stroke={ink} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
         <path d="M-7 -4Q-7 -10 0 -8Q8 -9 10 -2L9 4Q5 10 -2 7Q-8 6 -7 -4Z" fill="url(#skin)"/>
-        {holding ? <path d="M-4 -3Q-1 1 3 -2M-3 1Q0 5 4 1" stroke="#a57850" strokeWidth="1.2"/> : <path d="M-3 0L3 3M0 -3L6 0" stroke="#a57850" strokeWidth="1.2"/>}
+        <path d="M-4 -5Q0 -7 3 -5" stroke="#fff0ce" strokeWidth="1.2"/>
+        {holding ? <path d="M-4 -3Q-1 1 3 -2M-3 1Q0 5 4 1" stroke="#a57850" strokeWidth="1.1"/> : <path d="M-3 0L3 3M0 -3L6 0" stroke="#a57850" strokeWidth="1.1"/>}
       </g>
-      {/* The fish is in front of the stored mallet, naturally occluding the head/shaft as it slides out. */}
-      <ellipse cx="66" cy="166" rx="47" ry="10" fill="#1f241e" opacity=".2"/>
-      <path d="M27 161Q26 149 48 147H84Q107 148 108 160Q100 172 67 172Q34 172 27 161Z" fill="url(#cushion)" stroke={outline} strokeWidth="2.2"/>
-      <g transform={`translate(66 157) scale(${1+impact*.015} ${1-impact*.035}) translate(-66 -157)`} stroke={outline} strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+      {/* Lacquered wooden fish, sculpted lip, carp relief and dimensional cushion. */}
+      <ellipse cx="66" cy="166" rx="47" ry="8" fill="#141821" opacity=".42" filter="url(#ground)"/>
+      <path d="M27 161Q26 149 48 147H84Q107 148 108 160L106 165Q99 173 67 173Q34 173 27 165Z" fill="url(#cushion)" stroke={ink} strokeWidth="1.8"/>
+      <path d="M30 160Q66 169 104 160M31 157Q46 151 66 151" stroke="#c3a7d4" strokeWidth="1.2"/>
+      <g transform={`translate(66 157) scale(${1+impact*.015} ${1-impact*.035}) translate(-66 -157)`} stroke="#60361f" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <path d="M24 132Q21 116 38 104Q55 91 74 99Q89 104 97 116Q106 116 109 124Q113 133 103 140Q93 151 74 156Q40 163 27 144Z" fill="url(#wood)"/>
-        <path d="M31 117Q45 103 62 106" stroke="#ffdc9a" strokeWidth="2.7"/>
-        <path d="M31 130Q55 145 87 132Q95 129 100 131" stroke="#704426" strokeWidth="5"/>
-        <path d="M32 136Q63 151 86 139" stroke="#e4aa67" strokeWidth="1.6"/>
-        <path d="M42 114Q48 120 55 114M55 111Q61 117 68 111M68 114Q74 120 81 114" stroke="#a66c3a" strokeWidth="1.3"/>
-        <circle cx="89" cy="131" r="3.5" fill="#704426" stroke="none"/>
+        <path d="M30 121Q40 104 63 103" stroke="#ffda98" strokeWidth="3" opacity=".92"/>
+        <path d="M29 139Q45 159 70 151Q88 147 95 138" stroke="#774322" strokeWidth="2.5" opacity=".7"/>
+        <path d="M29 130Q53 145 85 131Q94 128 101 130" stroke="#59331c" strokeWidth="6"/>
+        <path d="M30 134Q58 149 88 135Q96 132 101 134" stroke="#f1b66d" strokeWidth="1.5"/>
+        {[[42,115],[53,111],[65,111],[76,115],[47,124],[59,121],[72,123]].map(([x,y],i)=><path key={i} d={`M${x-4} ${y-2}Q${x} ${y+4} ${x+4} ${y-2}`} stroke="#a56834" strokeWidth="1.25"/>)}
+        <circle cx="90" cy="129" r="4.5" fill="#7c4b29" stroke="#e4ac62" strokeWidth="1"/>
       </g>
-      {impact>.7 && <g stroke="#ffcc78" strokeWidth="2" strokeLinecap="round" opacity={impact}>
+      {impact>.7 && <g stroke="#ffe2a3" strokeWidth="2.2" strokeLinecap="round" opacity={impact}>
         <path d="M48 96L42 89M64 90L63 81M79 93L85 86"/>
       </g>}
-      {comboActive && <g fill="#f9c777">
+      {comboActive && <g fill="#ffda8a">
         <path d="M25 80l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"/><path d="M249 59l2 7 7 2-7 2-2 7-2-7-7-2 7-2Z"/>
         <circle cx="113" cy="32" r="2.3"/>
       </g>}
