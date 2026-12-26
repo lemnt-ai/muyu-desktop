@@ -1,4 +1,4 @@
-import { elbowFor, monkPose, SHOULDER } from './monkMotion';
+import { elbowFor, monkPose, SHOULDER, MALLET_HEAD_OFFSET } from './monkMotion';
 import { useMonkMotion } from './useMonkMotion';
 
 type Props = { pulse: number; combo: number; active: boolean; cycle: number; reducedMotion: boolean; onDrawn: () => void };
@@ -74,6 +74,34 @@ export function Fish({ pulse, combo, active, cycle, reducedMotion, onDrawn }: Pr
       <path d="M172 52Q166 57 172 59" stroke="#b67255" strokeWidth="1.6" strokeLinecap="round"/>
       <path d="M161 67Q173 76 185 66" stroke="#815047" strokeWidth="2.1" strokeLinecap="round"/>
       <path d="M167 72Q173 74 179 71" stroke="#fbd0a6" strokeWidth="1.3" strokeLinecap="round"/>
+      {/* Articulated sleeve and gold cuff: geometry follows the existing arm rig. */}
+      <path d={sleeve} stroke={ink} strokeWidth="23" strokeLinecap="round" strokeLinejoin="round"/>
+      <path d={sleeve} stroke="url(#robe)" strokeWidth="19.5" strokeLinecap="round" strokeLinejoin="round"/>
+      <path d={`M${SHOULDER.x-4} ${SHOULDER.y-2} L${before.x-3} ${before.y-4} Q${elbow.x-3} ${elbow.y-4} ${after.x-1} ${after.y-5} L${hand.x-1} ${hand.y-6}`} stroke="#a5b9c6" opacity=".52" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/>
+      <g transform={`translate(${hand.x} ${hand.y}) rotate(${cuffAngle})`} stroke={ink} strokeWidth="1.35" strokeLinejoin="round">
+        <path d="M-14 -9Q-8 -10 -3 -7L-3 7Q-8 10 -14 9Z" fill="url(#trim)"/>
+        <path d="M-12 -7V7M-6 -5V5" stroke="#ffe5a2" strokeWidth="1"/>
+        {/* Wrist and palm are attached to the cuff even while the hand rotates the tool. */}
+        <path d="M-5 -5Q0 -7 5 -5L8 0Q9 5 3 7L-5 5Z" fill="url(#skin)"/>
+      </g>
+      <g transform={`translate(${mallet.x} ${mallet.y}) rotate(${mallet.angle})`} stroke="#533521" strokeWidth="1.6" strokeLinejoin="round">
+        <rect x={-MALLET_HEAD_OFFSET+2} y="-3.2" width={MALLET_HEAD_OFFSET+9} height="6.4" rx="3.2" fill="url(#handle)"/>
+        <path d={`M${-MALLET_HEAD_OFFSET+11} -1.2H9`} stroke="#ffe1a5" strokeWidth="1" strokeLinecap="round"/>
+        <circle cx={-MALLET_HEAD_OFFSET} cy="0" r="8.5" fill="url(#wood)"/>
+        <path d={`M${-MALLET_HEAD_OFFSET-5} -3Q${-MALLET_HEAD_OFFSET-1} -6 ${-MALLET_HEAD_OFFSET+3} -4`} stroke="#ffe1a5" strokeWidth="1.5" strokeLinecap="round"/>
+        {holding && <g stroke={ink} strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
+          {/* Four curled fingers over the shaft, then the opposing thumb. */}
+          <path d="M-6 1Q-6 -1 -3 -1L5 -1Q9 0 8 3L6 6Q3 8 -1 6L-5 4Q-7 3 -6 1Z" fill="url(#skin)"/>
+          <path d="M-3 0L-2 4M0 -1L1 4M3 -1L4 4" stroke="#ae7251" strokeWidth=".85"/>
+          <path d="M3 -5Q6 -6 7 -3Q7 -1 4 0L-1 1Q-4 1 -4 -1Q-4 -3 -1 -3Z" fill="url(#skin)"/>
+          <path d="M0 -4L3 -5" stroke="#fff0cf" strokeWidth=".9"/>
+        </g>}
+      </g>
+      {!holding && <g transform={`translate(${hand.x} ${hand.y}) rotate(${cuffAngle})`} stroke={ink} strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M-5 -5Q1 -8 5 -5Q8 -4 9 0Q10 5 5 7Q1 8 -5 5Z" fill="url(#skin)"/>
+        <path d="M3 -4Q7 -2 6 3M0 -4Q4 -2 3 4M-2 -3Q1 0 0 4" stroke="#ae7251" strokeWidth=".9"/>
+        <path d="M-4 -4Q-1 -7 2 -5Q4 -3 1 -2L-1 -1" fill="url(#skin)"/>
+      </g>}
       {/* Still prayer hand and beads. */}
       <g stroke={ink} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <path d="M223 94Q238 110 218 127Q202 138 189 120L184 108L199 100L207 111L215 99Z" fill="url(#robe)"/>
@@ -83,25 +111,6 @@ export function Fish({ pulse, combo, active, cycle, reducedMotion, onDrawn }: Pr
         <path d="M182 115Q171 130 178 141Q188 151 195 135Q197 129 192 120" stroke="#623e2b" strokeWidth="1.5"/>
         {[[179,118],[176,123],[175,129],[177,135],[182,140],[188,139],[193,133],[194,127]].map(([x,y],i)=><circle key={i} cx={x} cy={y} r="3.1" fill="url(#bead)" strokeWidth=".85"/>)}
         <path d="M182 141L178 152L184 149L187 153L191 150L188 141Z" fill="url(#cushion)" strokeWidth="1.3"/>
-      </g>
-      {/* Articulated sleeve and gold cuff: geometry follows the existing arm rig. */}
-      <path d={sleeve} stroke={ink} strokeWidth="24" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d={sleeve} stroke="url(#robe)" strokeWidth="20" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d={`M${SHOULDER.x-4} ${SHOULDER.y-2} L${before.x-3} ${before.y-4} Q${elbow.x-3} ${elbow.y-4} ${after.x-1} ${after.y-5} L${hand.x-1} ${hand.y-6}`} stroke="#a5b9c6" opacity=".52" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/>
-      <g transform={`translate(${hand.x} ${hand.y}) rotate(${cuffAngle})`} stroke={ink} strokeWidth="1.2">
-        <path d="M-14 -9Q-7 -11 -3 -8L-3 8Q-8 12 -14 9Z" fill="url(#trim)"/>
-        <path d="M-12 -7V7M-6 -7V7" stroke="#ffe5a2" strokeWidth="1"/>
-      </g>
-      <g transform={`translate(${mallet.x} ${mallet.y}) rotate(${mallet.angle})`} stroke="#533521" strokeWidth="1.65" strokeLinejoin="round">
-        <rect x="-49" y="-3.7" width="61" height="7.4" rx="3.7" fill="url(#handle)"/>
-        <path d="M-40 -1.5H8" stroke="#ffe1a5" strokeWidth="1.1" strokeLinecap="round"/>
-        <circle cx="-51" cy="0" r="9" fill="url(#wood)"/>
-        <path d="M-56 -4Q-52 -7 -48 -5" stroke="#ffe1a5" strokeWidth="1.5" strokeLinecap="round"/>
-      </g>
-      <g transform={`translate(${hand.x} ${hand.y}) rotate(${holding ? mallet.angle : -18})`} stroke={ink} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M-7 -4Q-7 -10 0 -8Q8 -9 10 -2L9 4Q5 10 -2 7Q-8 6 -7 -4Z" fill="url(#skin)"/>
-        <path d="M-4 -5Q0 -7 3 -5" stroke="#fff0ce" strokeWidth="1.2"/>
-        {holding ? <path d="M-4 -3Q-1 1 3 -2M-3 1Q0 5 4 1" stroke="#a57850" strokeWidth="1.1"/> : <path d="M-3 0L3 3M0 -3L6 0" stroke="#a57850" strokeWidth="1.1"/>}
       </g>
       {/* Lacquered wooden fish, sculpted lip, carp relief and dimensional cushion. */}
       <ellipse cx="66" cy="166" rx="47" ry="8" fill="#141821" opacity=".42" filter="url(#ground)"/>
