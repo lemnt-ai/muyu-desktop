@@ -36,7 +36,7 @@ npm run dev
 npm run tauri build
 ```
 
-安装包位于 `src-tauri/target/release/bundle/`（使用 --target 时在目标架构子目录下）。CI 包含 Windows x64、macOS ARM64 / Intel x64；产物未配置代码签名或公证，不作为正式发行包。
+安装包位于 `src-tauri/target/release/bundle/`（使用 --target 时在目标架构子目录下）。CI 包含 Windows x64、macOS ARM64 / Intel x64；普通 CI 产物仅用于开发测试（Windows 未签名，macOS ad-hoc 签名，未公证）。正式签名与公证请按 [安装包签名指南](docs/signing.md) 配置凭证并手动运行独立流水线。
 
 ## 统计数据
 

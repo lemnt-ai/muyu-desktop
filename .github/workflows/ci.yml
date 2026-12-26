@@ -31,10 +31,26 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: cargo test --manifest-path src-tauri/Cargo.toml --locked --target ${{ matrix.target }}
-      - run: npm run tauri -- build --target ${{ matrix.target }}
+      - name: Build Windows development installers (unsigned)
+        if: runner.os == 'Windows'
+        run: npm run tauri -- build --target ${{ matrix.target }}
+      - name: Build macOS development bundle (ad-hoc)
+        if: runner.os == 'macOS'
+        env:
+          APPLE_SIGNING_IDENTITY: "-"
+        run: npm run tauri -- build --target ${{ matrix.target }}
+      - name: Verify macOS development signature
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          apps=(src-tauri/target/${{ matrix.target }}/release/bundle/macos/*.app)
+          [[ -d "${apps[0]}" ]]
+          codesign --verify --deep --strict --verbose=2 "${apps[0]}"
+          codesign -dv --verbose=4 "${apps[0]}" 2>&1 | grep -F 'Signature=adhoc'
       - uses: actions/upload-artifact@v4
         with:
-          name: muyu-${{ matrix.target }}
+          name: muyu-dev-${{ matrix.target }}
           path: |
             src-tauri/target/${{ matrix.target }}/release/bundle/
           if-no-files-found: error

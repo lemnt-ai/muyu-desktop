@@ -3,3 +3,12 @@ dist/
 src-tauri/target/
 .DS_Store
 *.local
+# Never commit signing material or local overrides.
+*.p12
+*.pfx
+*.p8
+*.key
+*.pem
+*.cer
+*.crt
+src-tauri/tauri.signing.json
