@@ -3,16 +3,18 @@ import { createRoot } from 'react-dom/client';
 import { bridge, native, settingsWindow } from './bridge';
 import { type Prefs, type Snapshot, comboTitle, defaultPrefs, emptyDay } from './domain';
 import { Fish } from './Fish';
-import { playKnock, unlockAudio } from './sound';
+import { unlockAudio } from './sound';
+import { useMalletFeedback } from './useMalletFeedback';
 import './style.css';
 
 const initial: Snapshot={prefs:defaultPrefs,total:0,today:emptyDay(),week:[],bestCombo:0,combo:0,keyboard:false,error:null,revision:-1};
 const fmt=(n:number)=>n.toLocaleString('zh-CN');
 function App() {
-  const [state,setState]=useState(initial),[pulse,setPulse]=useState(0),[gain,setGain]=useState(0);
+  const [state,setState]=useState(initial);
+  const {active,cycle,pulse,gain,hit,drawn,reset}=useMalletFeedback();
   const [settings,setSettings]=useState(settingsWindow);
   const [notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[mutedPreview,setMutedPreview]=useState(false);
-  const stateRef=useRef(initial);const lastPulse=useRef(0),gainTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+  const stateRef=useRef(initial);
   const isSettingsWindow = settingsWindow;
   function apply(next:Snapshot){if(next.revision>=stateRef.current.revision){stateRef.current=next;setState(next);}}
   useEffect(()=>{
@@ -22,16 +24,13 @@ function App() {
       if(event.state.revision<stateRef.current.revision)return;
       apply(event.state);
       if(event.hits>0&&!isSettingsWindow){
-        if(event.state.prefs.sound)playKnock(event.state.prefs.volume,event.state.combo);
-        const now=performance.now();
-        if(now-lastPulse.current>=40){setPulse(v=>v+1);lastPulse.current=now;}
-        setGain(v=>v+event.hits);
-        clearTimeout(gainTimer.current);gainTimer.current=setTimeout(()=>setGain(0),600);
+        hit(event.state,event.hits);
       }
     }).then(unlisten=>{if(alive){dispose=unlisten;void bridge.get().then(apply).catch(err=>setNotice(String(err)));}else unlisten();}).catch(err=>setNotice(String(err)));
     const interval=setInterval(()=>{void bridge.get().then(apply).catch(()=>{});},15000);
-    return()=>{alive=false;dispose?.();clearInterval(interval);clearTimeout(gainTimer.current);};
-  },[isSettingsWindow]);
+    return()=>{alive=false;dispose?.();clearInterval(interval);};
+  },[isSettingsWindow,hit]);
+  useEffect(()=>{if(settings||mutedPreview)reset();},[settings,mutedPreview,reset]);
   const knock=useCallback((keyboard=false)=>{
     unlockAudio();void bridge.knock(keyboard).then(apply).catch(err=>setNotice(String(err)));
   },[]);
@@ -64,9 +63,9 @@ function App() {
   </main>;
   return <main className={'pet '+(state.prefs.reducedMotion?'reduce ':'')+(!native?'preview ':'')+(mutedPreview?'hidden-preview':'')}>
     {mutedPreview?<button className="primary" onClick={()=>setMutedPreview(false)}>显示木鱼</button>:<>
-      <div className="pet-top"><span className="brand" data-tauri-drag-region onPointerDown={e=>{if(e.button===0)void bridge.drag();}}>⠿ 一念</span><button className={'mode-pill '+(state.keyboard?'active':'')} aria-pressed={state.keyboard} disabled={busy||state.revision<0} onClick={()=>void mode(!state.keyboard)}><i/>{state.keyboard?'键盘模式':'手动模式'}</button><button className="icon more" aria-label="设置" onClick={open}>⚙</button><button className="icon hide" aria-label="隐藏" onClick={hide}>−</button></div>
+      <div className="pet-top"><span className="brand" data-tauri-drag-region onPointerDown={e=>{if(e.button===0)void bridge.drag();}}>⠿ 一念</span><button className={'mode-pill '+(state.keyboard?'active':'')} aria-pressed={state.keyboard} disabled={busy||state.revision<0} onClick={()=>void mode(!state.keyboard)}><i/>{state.keyboard?'键盘模式':'手动模式'}</button><button className="icon more" aria-label="设置" onClick={open}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.64 5.64l1.41 1.41m9.9 9.9 1.41 1.41M18.36 5.64l-1.41 1.41m-9.9 9.9-1.41 1.41"/><circle cx="12" cy="12" r="6.8"/></svg></button><button className="icon hide" aria-label="隐藏" onClick={hide}>−</button></div>
       <div className="counter"><span>今日功德</span><strong>{fmt(state.today.total)}</strong></div>
-      <div className="play-area"><button className="fish-button" aria-label="敲击木鱼" onClick={()=>knock()} disabled={state.revision<0}><Fish pulse={pulse} combo={state.combo}/></button>
+      <div className="play-area"><button className="fish-button" aria-label="敲击木鱼" onClick={()=>knock()} disabled={state.revision<0}><Fish pulse={pulse} combo={state.combo} active={active} cycle={cycle} reducedMotion={state.prefs.reducedMotion} onDrawn={drawn}/></button>
         {gain>0&&<div className="gain" key={pulse}>功德 +{gain}</div>}
         {state.combo>=3&&<div className="combo" aria-live="polite"><span>COMBO × {fmt(state.combo)}</span><small>{comboTitle(state.combo)}</small></div>}
       </div>
