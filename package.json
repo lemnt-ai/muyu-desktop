@@ -12,14 +12,18 @@
   "dependencies": {
     "@tauri-apps/api": "2.13.0",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "three": "0.188.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "@types/three": "0.188.0",
     "typescript": "^5.9.3",
     "vite": "^7.3.1"
   },
-  "engines": { "node": ">=22.13.0" }
+  "engines": {
+    "node": ">=22.13.0"
+  }
 }

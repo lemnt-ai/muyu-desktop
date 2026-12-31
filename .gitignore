@@ -12,3 +12,7 @@ src-tauri/target/
 *.cer
 *.crt
 src-tauri/tauri.signing.json
+
+# Local isolated browser captures, profile and verification logs.
+/preview/
+/src-tauri/gen/schemas/

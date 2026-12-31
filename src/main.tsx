@@ -11,7 +11,7 @@ const initial: Snapshot={prefs:defaultPrefs,total:0,today:emptyDay(),week:[],bes
 const fmt=(n:number)=>n.toLocaleString('zh-CN');
 function App() {
   const [state,setState]=useState(initial);
-  const {active,cycle,pulse,gain,hit,drawn,reset}=useMalletFeedback();
+  const {motion,pulse,gain,hit,reset}=useMalletFeedback(state.prefs.reducedMotion);
   const [settings,setSettings]=useState(settingsWindow);
   const [notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[mutedPreview,setMutedPreview]=useState(false);
   const stateRef=useRef(initial);
@@ -36,7 +36,9 @@ function App() {
   },[]);
   useEffect(()=>{
     const handle=(event:KeyboardEvent)=>{
-      if(settings||event.repeat||event.altKey||event.ctrlKey||event.metaKey||event.target instanceof HTMLInputElement||event.target instanceof HTMLButtonElement)return;
+      if(settings||event.repeat||event.altKey||event.ctrlKey||event.metaKey||event.target instanceof HTMLInputElement)return;
+      // Let focused buttons handle their own native activation without counting twice.
+      if(event.target instanceof HTMLButtonElement&&(event.code==='Space'||event.code==='Enter'))return;
       if(!native&&stateRef.current.keyboard)knock(true);
       else if(!stateRef.current.keyboard&&event.code==='Space'){event.preventDefault();knock();}
     };
@@ -65,7 +67,7 @@ function App() {
     {mutedPreview?<button className="primary" onClick={()=>setMutedPreview(false)}>显示木鱼</button>:<>
       <div className="pet-top"><span className="brand" data-tauri-drag-region onPointerDown={e=>{if(e.button===0)void bridge.drag();}}>⠿ 一念</span><button className={'mode-pill '+(state.keyboard?'active':'')} aria-pressed={state.keyboard} disabled={busy||state.revision<0} onClick={()=>void mode(!state.keyboard)}><i/>{state.keyboard?'键盘模式':'手动模式'}</button><button className="icon more" aria-label="设置" onClick={open}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.64 5.64l1.41 1.41m9.9 9.9 1.41 1.41M18.36 5.64l-1.41 1.41m-9.9 9.9-1.41 1.41"/><circle cx="12" cy="12" r="6.8"/></svg></button><button className="icon hide" aria-label="隐藏" onClick={hide}>−</button></div>
       <div className="counter"><span>今日功德</span><strong>{fmt(state.today.total)}</strong></div>
-      <div className="play-area"><button className="fish-button" aria-label="敲击木鱼" onClick={()=>knock()} disabled={state.revision<0}><Fish pulse={pulse} combo={state.combo} active={active} cycle={cycle} reducedMotion={state.prefs.reducedMotion} onDrawn={drawn}/></button>
+      <div className="play-area"><button className="fish-button" aria-label="敲击木鱼" onClick={()=>knock()} disabled={state.revision<0}><Fish motion={motion}/></button>
         {gain>0&&<div className="gain" key={pulse}>功德 +{gain}</div>}
         {state.combo>=3&&<div className="combo" aria-live="polite"><span>COMBO × {fmt(state.combo)}</span><small>{comboTitle(state.combo)}</small></div>}
       </div>
