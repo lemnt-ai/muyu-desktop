@@ -12,13 +12,54 @@ import {
   type Motion,
   type P,
 } from "./monkMotion";
+import { headPoint, facePoint as face } from "./storybookFace";
 
 type Parent = T.Object3D;
 type Mat = T.Material;
 const v = (p: P) => new T.Vector3(...p),
   yAxis = new T.Vector3(0, 1, 0);
-const mat = (c: string, roughness = 0.78) =>
-  new T.MeshStandardMaterial({ color: c, roughness });
+// Two flat lighting bands give the volumetric rig a drawn, storybook finish.
+const gradient = new Uint8Array([190, 190, 190, 255, 255]);
+function toonGradient() {
+  const tex = new T.DataTexture(gradient, gradient.length, 1, T.RedFormat);
+  tex.minFilter = tex.magFilter = T.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  return tex;
+}
+function toonMat(palette: string, gradientMap: T.Texture, stroke?: string) {
+  const material = new T.MeshToonMaterial({ color: palette, gradientMap });
+  material.userData.stroke = stroke;
+  return material;
+}
+const flat = (c: string) => new T.MeshBasicMaterial({ color: c });
+/** Back-facing shell draws a normal-extruded contour in view space. Thus all
+ *  3D angles, detached props and animated joints use the same real geometry. */
+function outline(o: T.Mesh, tint: string, width = 0.011) {
+  const material = new T.ShaderMaterial({
+    uniforms: { ink: { value: new T.Color(tint) }, width: { value: width } },
+    vertexShader: `
+      uniform float width;
+      void main() {
+        vec4 p = modelViewMatrix * vec4(position, 1.0);
+        p.xyz += normalize(normalMatrix * normal) * width;
+        gl_Position = projectionMatrix * p;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 ink;
+      void main() {
+        gl_FragColor = vec4(ink, 1.0);
+        #include <colorspace_fragment>
+      }
+    `,
+    side: T.BackSide,
+  });
+  const shell = new T.Mesh(o.geometry, material);
+  shell.renderOrder = -1;
+  shell.frustumCulled = false;
+  o.add(shell);
+}
 const tx = (o: Parent, p: P) => {
   o.position.set(...p);
   return o;
@@ -31,8 +72,6 @@ function group(p: Parent, at: P = [0, 0, 0]) {
 }
 function mesh(p: Parent, geo: T.BufferGeometry, m: Mat, at: P = [0, 0, 0]) {
   const o = new T.Mesh(geo, m);
-  o.castShadow = true;
-  o.receiveShadow = true;
   tx(o, at);
   p.add(o);
   return o;
@@ -92,40 +131,6 @@ function sleeve(p: Parent, m: Mat, len: number, r: number, to: number) {
     ],
   );
 }
-function artWood() {
-  const c = document.createElement("canvas");
-  c.width = 512;
-  c.height = 256;
-  const g = c.getContext("2d")!;
-  g.fillStyle = "#b66f3c";
-  g.fillRect(0, 0, 512, 256);
-  for (let i = 0; i < 103; i++) {
-    const y = i * 2.56;
-    g.beginPath();
-    for (let x = 0; x <= 512; x += 2) {
-      const a = (x / 512) * Math.PI * 2;
-      const h =
-        y +
-        Math.sin(a * 2 + y * 0.027) * 3.8 +
-        Math.sin(a * 6 - y * 0.01) * 1.1 +
-        Math.sin(a + y * 0.063) * 3;
-      if (!x) g.moveTo(x, h);
-      else g.lineTo(x, h);
-    }
-    g.strokeStyle =
-      i % 7 === 0
-        ? "rgba(99,47,22,.095)"
-        : i % 3 === 0
-          ? "rgba(255,211,150,.085)"
-          : "rgba(117,63,32,.049)";
-    g.lineWidth = i % 7 === 0 ? 1.65 : 0.8;
-    g.stroke();
-  }
-  const tex = new T.CanvasTexture(c);
-  tex.colorSpace = T.SRGBColorSpace;
-  tex.wrapS = T.RepeatWrapping;
-  return tex;
-}
 /** A pair of real curved wood shells over a recessed core; the sound slot has depth. */
 function shellPart(top: boolean) {
   const cols = 80,
@@ -165,27 +170,17 @@ function shellPart(top: boolean) {
 function ring(p: Parent, m: Mat, at: P, r: number, wire: number) {
   return mesh(p, new T.TorusGeometry(r, wire, 10, 48), m, at);
 }
+// The thin translucent base ovals keep the pet grounded on any desktop color.
 function contactShade(p: Parent, at: P, rx: number, rz: number) {
-  const c = document.createElement("canvas");
-  c.width = c.height = 96;
-  const ctx = c.getContext("2d")!;
-  const gradient = ctx.createRadialGradient(48, 48, 0, 48, 48, 48);
-  gradient.addColorStop(0, "rgba(57,39,30,.38)");
-  gradient.addColorStop(0.56, "rgba(57,39,30,.19)");
-  gradient.addColorStop(1, "rgba(57,39,30,0)");
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, 96, 96);
-  const map = new T.CanvasTexture(c);
-  map.colorSpace = T.SRGBColorSpace;
-  const q = mesh(
-    p,
-    new T.PlaneGeometry(rx * 2, rz * 2),
-    new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
-    at,
-  );
+  const m = new T.MeshBasicMaterial({
+    color: "#42576a",
+    transparent: true,
+    opacity: 0.11,
+    depthWrite: false,
+  });
+  const q = mesh(p, new T.CircleGeometry(1, 64), m, at);
+  q.scale.set(rx, rz, 1);
   q.rotation.x = -Math.PI / 2;
-  q.castShadow = false;
-  q.receiveShadow = false;
 }
 export function buildMonkScene(canvas: HTMLCanvasElement) {
   const renderer = new T.WebGLRenderer({
@@ -197,55 +192,39 @@ export function buildMonkScene(canvas: HTMLCanvasElement) {
   });
   renderer.setClearColor(0, 0);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = T.PCFShadowMap;
   renderer.outputColorSpace = T.SRGBColorSpace;
-  renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.13;
+  renderer.toneMapping = T.NoToneMapping;
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-2, 2, 1.36, -1.36, 0.1, 20);
-  const root = group(scene),
-    hemi = new T.HemisphereLight(0xfff5df, 0xc4b2a7, 2.2);
-  scene.add(hemi);
-  const key = new T.DirectionalLight(0xffe4bd, 2.85);
-  key.position.set(-3.2, 6, 4.8);
-  key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
-  Object.assign(key.shadow.camera, { left: -2, right: 2, top: 3, bottom: -2 });
-  key.shadow.intensity = 0.22;
-  key.shadow.radius = 3;
-  key.shadow.bias = -0.00045;
-  key.shadow.normalBias = 0.008;
+  const root = group(scene);
+  scene.add(new T.AmbientLight(0xffffff, 0.56));
+  const key = new T.DirectionalLight(0xffffff, 2.61);
+  key.position.set(-2.9, 5.8, 4.0);
   scene.add(key);
-  const rim = new T.DirectionalLight(0xd9f4ef, 1.5);
-  rim.position.set(2, 3, -3);
-  scene.add(rim);
-  const skin = mat("#e8b58c"),
-    flesh = mat("#d99579"),
-    lip = mat("#945f53"),
-    ink = mat("#463732"),
-    brow = mat("#705347");
-  const jade = mat("#43746b"),
-    jadeDark = mat("#315c57"),
-    sage = mat("#759184"),
-    apricot = mat("#cf8e42"),
-    ochre = mat("#ae7037"),
-    linen = mat("#e6c691"),
-    copper = mat("#af854b"),
-    sole = mat("#705746"),
-    blackwood = mat("#4d2d22"),
-    tea = mat("#85582f"),
-    gold = mat("#cfaa64", 0.52);
-  const woodTex = artWood(),
-    wood = new T.MeshStandardMaterial({
-      map: woodTex,
-      roughness: 0.48,
-      side: T.DoubleSide,
-    });
-  const pillow = mat("#7d716a"),
-    border = mat("#b09b7b");
-  contactShade(scene, [0.27, 0.012, -0.12], 0.93, 0.61);
-  contactShade(scene, [FISH[0], 0.013, FISH[2]], 0.62, 0.48);
+
+  const gradientMap = toonGradient();
+  const mat = (c: string, stroke?: string) => toonMat(c, gradientMap, stroke);
+  const skin = flat("#FFD2AC");
+  skin.userData.stroke = "#9C7060";
+  const flesh = flat("#EFA584"),
+    lip = flat("#74495A"),
+    ink = flat("#493D53"),
+    brow = flat("#8D654C");
+  const jade = flat("#70BAC6");
+  jade.userData.stroke = "#4B8694";
+  const jadeDark = mat("#5397B1", "#4B8694"),
+    sage = mat("#B8DFD6", "#58968F"),
+    linen = mat("#FFE6B9"),
+    sole = mat("#B66C5D", "#85534E"),
+    blackwood = mat("#8B4A34"),
+    tea = mat("#C17D46", "#8A563E"),
+    gold = mat("#FFDDA0");
+  const wood = mat("#F6A95D", "#995B3B");
+  wood.side = T.DoubleSide;
+  const pillow = mat("#A0D9C6", "#52998A"),
+    border = mat("#DAF0E3");
+  contactShade(scene, [0.27, 0.012, -0.12], 0.86, 0.57);
+  contactShade(scene, [FISH[0], 0.013, FISH[2]], 0.55, 0.41);
   oval(root, pillow, [0.28, 0.159, -0.095], [0.735, 0.154, 0.473]);
   const hem = ring(root, border, [0.28, 0.15, -0.095], 1, 0.012);
   hem.rotation.x = Math.PI / 2;
@@ -276,8 +255,8 @@ export function buildMonkScene(canvas: HTMLCanvasElement) {
   );
   torso.scale.z = 0.8;
   oval(root, skin, [0.29, 1.26, -0.12], [0.195, 0.183, 0.162]);
-  const kesa = mat("#dba454"),
-    kesaShadow = mat("#b98548");
+  const kesa = flat("#FFC570"),
+    kesaShadow = flat("#D99350");
   // Curved saffron kesa panel cut to the robe (not a flat badge).
   const pp: number[] = [],
     ii: number[] = [],
@@ -322,7 +301,7 @@ export function buildMonkScene(canvas: HTMLCanvasElement) {
   rg.computeVertexNormals();
   kesa.side = T.DoubleSide;
   mesh(root, rg, kesa);
-  for (const w of [0.05, 0.92, 1])
+  for (const w of [0.05, 1])
     tube(
       root,
       w === 1 ? linen : kesaShadow,
@@ -347,93 +326,138 @@ export function buildMonkScene(canvas: HTMLCanvasElement) {
     ],
     0.026,
   );
-  const head = group(root, [0.292, 1.77, -0.1]);
-  const headGeo = new T.SphereGeometry(1, 64, 40),
-    hp = headGeo.getAttribute("position"),
-    colors: number[] = [];
-  const complexion = new T.Color("#e8b58c"),
-    scalp = new T.Color("#aaa89a");
-  for (let i = 0; i < hp.count; i++) {
-    const y = hp.getY(i),
-      x = hp.getX(i),
-      z = hp.getZ(i);
-    hp.setXYZ(
-      i,
-      x * 0.628 * (1 + 0.075 * y),
-      y * 0.602,
-      z * 0.529 * (1 + 0.035 * y),
-    );
-    const wash =
-      Math.exp(-((Math.abs(x) - 0.52) ** 2) / 0.025 - (y + 0.27) ** 2 / 0.008) *
-      Math.max(0, z);
-    const shade = complexion
-      .clone()
-      .lerp(scalp, Math.min(0.84, Math.max(0, (y - 0.1) / 0.77)) * 0.9)
-      .lerp(new T.Color("#e29c86"), wash * 0.91);
-    colors.push(shade.r, shade.g, shade.b);
-  }
-  headGeo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  // A softly squared head with broad cheekbones and a tapered jaw.
+  // All face markings hug its convex surface, not flat sprites pointed at the camera.
+  const head = group(root, [0.292, 1.755, -0.1]);
+  const headGeo = new T.SphereGeometry(1, 80, 60);
+  const hp = headGeo.getAttribute("position");
+  for (let i = 0; i < hp.count; i++)
+    hp.setXYZ(i, ...headPoint(hp.getX(i), hp.getY(i), hp.getZ(i)));
   headGeo.computeVertexNormals();
-  mesh(
-    head,
-    headGeo,
-    new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.77 }),
-  );
-  const face = (x: number, y: number, o = 0.006): P => {
-    const q = y / 0.602;
-    const rz = 0.529 * (1 + 0.035 * q),
-      rx = 0.628 * (1 + 0.075 * q);
-    return [
-      x,
-      y,
-      rz * Math.sqrt(Math.max(0.01, 1 - (x / rx) ** 2 - q * q)) + o,
-    ];
-  };
+  mesh(head, headGeo, skin);
+  // One separate, smoothly curved patch gives the shaved scalp its warm apricot band.
+  {
+    const p: number[] = [],
+      ix: number[] = [],
+      cols = 80,
+      rows = 24;
+    for (let j = 0; j <= rows; j++)
+      for (let i = 0; i <= cols; i++) {
+        const phi = (i / cols) * 2 * Math.PI,
+          front = Math.max(0, Math.sin(phi)),
+          back = Math.max(0, -Math.sin(phi));
+        const theta = ((1.29 - 0.45 * front * front + 0.28 * back) * j) / rows;
+        const pt = headPoint(
+          Math.sin(theta) * Math.cos(phi),
+          Math.cos(theta),
+          Math.sin(theta) * Math.sin(phi),
+        );
+        p.push(pt[0] * 1.006, pt[1] * 1.006, pt[2] * 1.006);
+        if (i && j) {
+          const n = j * (cols + 1) + i;
+          ix.push(n - cols - 2, n - cols - 1, n - 1, n - 1, n - cols - 1, n);
+        }
+      }
+    const scalpGeo = new T.BufferGeometry();
+    scalpGeo.setAttribute("position", new T.Float32BufferAttribute(p, 3));
+    scalpGeo.setIndex(ix);
+    scalpGeo.computeVertexNormals();
+    const scalp = flat("#F8C8A2");
+    scalp.side = T.DoubleSide;
+    mesh(head, scalpGeo, scalp);
+  }
+  function patch(
+    m: Mat,
+    x: number,
+    y: number,
+    rx: number,
+    ry: number,
+    offset: number,
+    angle = 0,
+  ) {
+    const p: number[] = [],
+      ix: number[] = [],
+      cols = 40,
+      rows = 8;
+    for (let j = 0; j <= rows; j++)
+      for (let i = 0; i <= cols; i++) {
+        const a = (i / cols) * 2 * Math.PI,
+          u = (rx * Math.cos(a) * j) / rows,
+          w = (ry * Math.sin(a) * j) / rows;
+        p.push(
+          ...face(
+            x + u * Math.cos(angle) - w * Math.sin(angle),
+            y + u * Math.sin(angle) + w * Math.cos(angle),
+            offset,
+          ),
+        );
+        if (i && j) {
+          const n = j * (cols + 1) + i;
+          ix.push(n - cols - 2, n - 1, n - cols - 1, n - 1, n, n - cols - 1);
+        }
+      }
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(p, 3));
+    g.setIndex(ix);
+    g.computeVertexNormals();
+    return mesh(head, g, m);
+  }
+  const eyeWhite = flat("#FFF9EE"),
+    cheek = flat("#F3A990"),
+    shine = flat("#FFFFFF");
   for (const sign of [-1, 1]) {
     const ear = oval(
       head,
       skin,
-      [sign * 0.591, -0.068, -0.011],
-      [0.102, 0.167, 0.109],
+      [sign * 0.586, -0.066, -0.005],
+      [0.109, 0.143, 0.102],
     );
-    ear.rotation.z = -sign * 0.16;
-    oval(head, flesh, [sign * 0.633, -0.057, 0.064], [0.037, 0.087, 0.027]);
-    const lid: P[] = [],
-      eyeb: P[] = [];
-    for (let i = 0; i <= 10; i++) {
-      const f = i / 10,
-        x = sign * (0.117 + f * 0.234);
-      lid.push(
-        face(x, -0.057 - 0.036 * Math.sin(f * Math.PI) + 0.007 * f, 0.009),
-      );
-      eyeb.push(
+    ear.rotation.z = -sign * 0.13;
+    const earInner = oval(
+      head,
+      flesh,
+      [sign * 0.631, -0.06, 0.079],
+      [0.043, 0.079, 0.021],
+    );
+    earInner.rotation.z = -sign * 0.13;
+    const x = sign * 0.205;
+    patch(ink, x, 0.027, 0.148, 0.146, 0.005, sign * -0.045);
+    patch(eyeWhite, x, 0.027, 0.136, 0.134, 0.009, sign * -0.045);
+    patch(ink, x - 0.042, -0.018, 0.068, 0.091, 0.013);
+    patch(shine, x - 0.055, 0.018, 0.018, 0.024, 0.016);
+    const eyebrow: P[] = [];
+    for (let i = 0; i <= 14; i++) {
+      const f = i / 14;
+      eyebrow.push(
         face(
-          sign * (0.137 + f * 0.166),
-          0.055 + 0.042 * Math.sin(Math.PI * f) + 0.033 * f,
+          x - 0.082 + 0.164 * f,
+          0.218 + 0.041 * Math.sin(f * Math.PI) + sign * 0.018 * (f - 0.5),
           0.009,
         ),
       );
     }
-    tube(head, ink, lid, 0.0135);
-    tube(head, brow, eyeb, 0.012);
-    for (const x of [lid[0], lid[10]])
-      oval(head, ink, x, [0.0135, 0.0135, 0.0135]);
-    for (const x of [eyeb[0], eyeb[10]])
-      oval(head, brow, x, [0.012, 0.012, 0.012]);
+    tube(head, brow, eyebrow, 0.013);
+    for (const end of [eyebrow[0], eyebrow[14]])
+      oval(head, brow, end, [0.013, 0.013, 0.013]);
+    patch(cheek, sign * 0.315, -0.169, 0.081, 0.036, 0.005, sign * 0.11);
   }
-  oval(head, skin, face(0, -0.13, -0.008), [0.055, 0.043, 0.043]);
-  tube(
-    head,
-    lip,
-    [
-      face(-0.066, -0.224),
-      face(-0.032, -0.235),
-      face(0.006, -0.237),
-      face(0.043, -0.232),
-      face(0.064, -0.223),
-    ],
-    0.008,
-  );
+  // Rounded tiny button nose and open, gentle smile.
+  patch(flat("#DB9A76"), -0.028, -0.126, 0.061, 0.041, 0.008, -0.1);
+  patch(flat("#F1B98F"), -0.036, -0.117, 0.043, 0.031, 0.011, -0.1);
+  const smile: P[] = [];
+  for (let i = 0; i <= 16; i++) {
+    const f = i / 16;
+    smile.push(
+      face(
+        -0.088 + 0.17 * f,
+        -0.237 - 0.034 * Math.sin(f * Math.PI) + 0.005 * f,
+        0.008,
+      ),
+    );
+  }
+  tube(head, lip, smile, 0.012);
+  for (const end of [smile[0], smile[16]])
+    oval(head, lip, end, [0.0115, 0.0115, 0.0115]);
   // The supporting hand rests in the lap, thumb over the beads.
   oval(root, jade, shoulder, [0.129, 0.125, 0.128]);
   oval(root, jade, [0.584, 1.09, -0.12], [0.139, 0.14, 0.137]);
@@ -468,8 +492,18 @@ export function buildMonkScene(canvas: HTMLCanvasElement) {
     0.009,
   );
   // The instrument is its own sculpture: shell, resonating interior and adjacent fitted ferrule.
-  oval(root, mat("#a25b49"), [FISH[0], 0.126, FISH[2]], [0.455, 0.096, 0.316]);
-  oval(root, mat("#864835"), [FISH[0], 0.107, FISH[2]], [0.45, 0.055, 0.314]);
+  oval(
+    root,
+    mat("#F19285", "#B76C69"),
+    [FISH[0], 0.126, FISH[2]],
+    [0.455, 0.096, 0.316],
+  );
+  oval(
+    root,
+    mat("#D77970", "#B76C69"),
+    [FISH[0], 0.107, FISH[2]],
+    [0.45, 0.055, 0.314],
+  );
   oval(root, blackwood, FISH, [
     FISH_RADIUS[0] * 0.988,
     FISH_RADIUS[1] * 0.85,
@@ -482,8 +516,8 @@ export function buildMonkScene(canvas: HTMLCanvasElement) {
     FISH[1] + (FISH_RADIUS[1] + out) * Math.sin(b),
     FISH[2] + (FISH_RADIUS[2] + out) * Math.sin(a) * Math.cos(b),
   ];
-  const glaze = mat("#995d34"),
-    gleam = mat("#cb8a51");
+  const glaze = flat("#A96342"),
+    gleam = flat("#FFD099");
   for (let i = 0; i < 3; i++) {
     const pts: P[] = [];
     for (let j = 0; j <= 14; j++) {
@@ -497,15 +531,22 @@ export function buildMonkScene(canvas: HTMLCanvasElement) {
     }
     tube(root, i === 1 ? gleam : glaze, pts, 0.0045);
   }
-  const eye = oval(root, glaze, onWood(0.81, 0.193), [0.042, 0.038, 0.018]);
+  const eye = oval(root, glaze, onWood(0.81, 0.36), [0.042, 0.038, 0.018]);
   eye.rotation.y = 0.7;
   const bead = oval(
     root,
     blackwood,
-    onWood(0.81, 0.193, 0.01),
+    onWood(0.81, 0.36, 0.01),
     [0.022, 0.023, 0.012],
   );
   bead.rotation.y = 0.7;
+  const sparkle = oval(
+    root,
+    flat("#FFD9A5"),
+    onWood(0.82, 0.4, 0.023),
+    [0.009, 0.011, 0.007],
+  );
+  sparkle.rotation.y = 0.7;
   const foot = oval(
     root,
     wood,
@@ -557,7 +598,6 @@ export function buildMonkScene(canvas: HTMLCanvasElement) {
       [0.077, 0.32],
     ],
   );
-  cuff.receiveShadow = true;
   const wrist = oval(root, skin, [0, 0, 0], [0.065, 0.065, 0.085]);
   const beater = group(root);
   function shaft(m: Mat, profile: readonly (readonly [number, number])[]) {
@@ -589,7 +629,7 @@ export function buildMonkScene(canvas: HTMLCanvasElement) {
   oval(hand, skin, [0.007, -0.008, -0.043], [0.085, 0.066, 0.052]);
   const curl = group(hand, [0.002, -0.036, 0.004]);
   oval(curl, skin, [0, 0.009, 0.02], [0.077, 0.048, 0.045]);
-  const seam = mat("#cb957b");
+  const seam = flat("#BC8069");
   for (const x of [-0.034, 0.002, 0.036])
     tube(
       curl,
@@ -630,7 +670,54 @@ export function buildMonkScene(canvas: HTMLCanvasElement) {
     0.009,
   );
   halo.rotation.x = -Math.PI / 2;
-  halo.castShadow = false;
+  const impactArt = group(root, [
+    FISH[0],
+    FISH[1] + FISH_RADIUS[1] + 0.1,
+    FISH[2],
+  ]);
+  const impactPaint = new T.MeshBasicMaterial({
+    color: "#F7C760",
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+  });
+  for (const [x, y, a] of [
+    [-0.2, 0.05, 50],
+    [0.17, 0.06, -46],
+    [-0.12, 0.15, 19],
+  ]) {
+    const ray = group(impactArt, [x, y, 0.055]);
+    ray.rotation.z = (a * Math.PI) / 180;
+    const pts: P[] = [
+      [0, 0, 0],
+      [0, 0.042, 0],
+      [0.001, 0.074, 0],
+    ];
+    tube(ray, impactPaint, pts, 0.01);
+  }
+  // Attach contour shells only to major forms. Fine details such as the
+  // finger seams, painted eyebrows, beads and shaft bands need no extra tracing.
+  const contours: T.Mesh[] = [];
+  root.traverse((o) => {
+    if (
+      o instanceof T.Mesh &&
+      o.material instanceof T.Material &&
+      o.material.userData.stroke
+    ) {
+      o.geometry.computeBoundingBox();
+      const size =
+        o.geometry.boundingBox?.getSize(new T.Vector3()) ?? new T.Vector3();
+      size.multiply(o.scale);
+      if (size.length() > 0.17) contours.push(o);
+    }
+  });
+  for (const o of contours) {
+    const m = o.material as T.Material;
+    let w = 0.009;
+    if (m === skin) w = o.parent === head ? 0.01 : 0.0045;
+    if (m === tea) w = 0.005;
+    outline(o, m.userData.stroke, w);
+  }
   let latest: Motion = { draw: 0, impact: 0 },
     yaw = -0.12;
   function cameraAt() {
@@ -662,6 +749,9 @@ export function buildMonkScene(canvas: HTMLCanvasElement) {
       -0.215 - 0.058 * m.draw,
       -0.047,
     );
+    impactArt.visible = m.impact > 0.7;
+    impactPaint.opacity = (m.impact - 0.7) / 0.3;
+    impactArt.scale.setScalar(0.84 + 0.16 * m.impact);
     halo.visible = m.impact > 0.58;
     echo.opacity = (m.impact - 0.58) * 0.63;
     halo.scale.setScalar(0.85 + 0.3 * m.impact);
@@ -670,7 +760,7 @@ export function buildMonkScene(canvas: HTMLCanvasElement) {
   function resize(width: number, height: number) {
     if (width < 1 || height < 1) return;
     const aspect = width / height,
-      half = Math.max(1.285, 1.33 / aspect);
+      half = Math.max(1.33, 1.36 / aspect);
     camera.left = -half * aspect;
     camera.right = half * aspect;
     camera.top = half;
@@ -697,7 +787,6 @@ export function buildMonkScene(canvas: HTMLCanvasElement) {
     });
     textures.forEach((t) => t.dispose());
     geos.forEach((g) => g.dispose());
-    key.shadow.dispose();
     renderer.dispose();
   }
   return {
